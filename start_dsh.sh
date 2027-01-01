@@ -103,10 +103,11 @@ http_code() {
 
 print_url() {
   local url
-  url="$(grep -m1 'dsh web: http' "$SVC_LOG" 2>/dev/null | sed 's/.*dsh web: //' || true)"
+  # Per-launch tokens rotate: the first URL in svlogd may be from a previous run.
+  url="$(grep 'dsh web: http' "$SVC_LOG" 2>/dev/null | tail -n 1 | sed 's/.*dsh web: //' || true)"
   if [ -n "$url" ]; then
     printf 'URL: %s\n' "$url"
-  elif [ -s "$TOKEN_FILE" ]; then
+  elif [ -s "$TOKEN_FILE" ] && ! grep -qs '"fixedToken": false' "$ROOT/rewrites-state.json"; then
     printf 'URL: http://127.0.0.1:%s/?token=%s\n' "$PORT" "$(cat "$TOKEN_FILE")"
   fi
 }

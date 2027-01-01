@@ -21,7 +21,9 @@ mkdir -p "$TMPDIR"
 
 # Optional fixed web launch token.  Read it before the glibc shim export: cat
 # is a bionic Termux binary and must not inherit the glibc LD_PRELOAD.
-if [ -r "$DSH_ROOT/etc/web-token" ]; then
+if grep -qs '"fixedToken": false' "$DSH_ROOT/rewrites-state.json"; then
+  unset DSH_WEB_TOKEN
+elif [ -r "$DSH_ROOT/etc/web-token" ]; then
   DSH_WEB_TOKEN="$(cat "$DSH_ROOT/etc/web-token")"
   export DSH_WEB_TOKEN
 fi

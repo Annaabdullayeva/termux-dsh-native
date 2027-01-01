@@ -125,6 +125,7 @@ if (mode === 'apply') {
   fs.writeFileSync(path.join(root, 'rewrites-state.json'), `${JSON.stringify({
     version: installed,
     set: entry.id,
+    fixedToken: rewrites.some(rewrite => rewrite.id === 'fixed-token'),
     extends: chain.slice(1),
     appliedAt: new Date().toISOString(),
   }, null, 2)}\n`)

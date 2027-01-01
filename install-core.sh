@@ -172,9 +172,12 @@ check_disk() {
 
 check_termux() {
   [ -d "$PREFIX" ] || die "Termux prefix not found: $PREFIX"
-  case "$(uname -m)" in
+  # Some Android processes report armv8l even with a 64-bit Termux userland.
+  local arch
+  arch="$(dpkg --print-architecture 2>/dev/null || uname -m)"
+  case "$arch" in
     aarch64|arm64) ;;
-    *) die "unsupported architecture: $(uname -m) (only aarch64 is supported)" ;;
+    *) die "unsupported architecture: $arch (only aarch64 is supported)" ;;
   esac
 }
 
@@ -197,6 +200,11 @@ ensure_packages() {
 
 ensure_node_for() {
   local target_dsh="$1" desired="$NODE_VERSION" current engines_min
+  # 0.4.0-rc.2 requires ^24.22.3 || >=26.13.1. A numeric minimum alone
+  # would also accept Node 25. Use the tested LTS build on a fresh install.
+  if [ "$target_dsh" = 0.4.0-rc.2 ] && ! version_ge "$desired" 24.22.3; then
+    desired=24.24.0
+  fi
   current="$(node_version)"
   if [ -z "$current" ]; then
     step "Install Node $desired"
@@ -206,6 +214,11 @@ ensure_node_for() {
     install_node "$desired"
   fi
   current="$(node_version)"
+  if [ "$target_dsh" = 0.4.0-rc.2 ]; then
+    if [[ "$current" != 24.* ]] && ! version_ge "$current" 26.13.1; then
+      die "dsh $target_dsh requires Node ^24.22.3 or >=26.13.1 (found $current)"
+    fi
+  fi
   engines_min="$(npm_engines_min "$target_dsh" || true)"
   if [ -n "$engines_min" ] && ! version_ge "$current" "$engines_min"; then
     step "Install Node $engines_min (required by dsh $target_dsh)"
@@ -215,7 +228,8 @@ ensure_node_for() {
 }
 
 install_node() {
-  local version="$1" archive="$ROOT/tmp/node-v$version-linux-arm64.tar.xz"
+  local version="$1"
+  local archive="$ROOT/tmp/node-v$version-linux-arm64.tar.xz"
   local shasums="$ROOT/tmp/SHASUMS256-v$version.txt" staging="$ROOT/node.new.$$" old="$ROOT/node.old.$$"
   mkdir -p "$ROOT/tmp"
   step "Download Node v$version"
@@ -407,10 +421,6 @@ deploy_runtime() (
   fi
   chmod 644 "$ROOT/tools/apply-rewrites.mjs" "$ROOT/tools/helpers.list" \
     "$ROOT/lib/libdsh-termux-native-link.so"
-  if [ ! -s "$ROOT/etc/web-token" ]; then
-    head -c 9 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$ROOT/etc/web-token"
-  fi
-  chmod 600 "$ROOT/etc/web-token"
   ln -sfn "$ROOT/bin/dsh" "$HOME/.local/bin/dsh"
   if ! printf '%s' ":$PATH:" | grep -q ":$HOME/.local/bin:"; then
     grep -q '# dsh-termux-native' "$HOME/.bashrc" 2>/dev/null \
@@ -428,6 +438,13 @@ probe_shim() {
 apply_rewrites() {
   step "Apply version-matched text rewrites"
   bash "$ROOT/tools/apply-rewrites.sh" || return 1
+  # Keep an existing fixed token for rollback, but do not create one for native auth.
+  if ! grep -q '"fixedToken": false' "$ROOT/rewrites-state.json"; then
+    if [ ! -s "$ROOT/etc/web-token" ]; then
+      head -c 9 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$ROOT/etc/web-token" || return 1
+    fi
+    chmod 600 "$ROOT/etc/web-token" || return 1
+  fi
 }
 
 verify_install() {
