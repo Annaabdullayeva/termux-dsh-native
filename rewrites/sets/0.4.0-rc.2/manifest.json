@@ -1,4 +1,4 @@
 {
   "versions": ["0.4.0-rc.2"],
-  "notes": "Opt-in. Reuse the Android directory durability fix. Leave the standalone Token provider unmodified so each launch issues a fresh URL."
+  "notes": "Opt-in. Reuse the directory durability fix and retarget the fixed-token rewrite to the standalone Token Provider."
 }

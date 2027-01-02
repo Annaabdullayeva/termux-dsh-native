@@ -58,11 +58,7 @@ if [ -f "$DSH/package.json" ]; then
 fi
 
 check "rewrite markers" env -u LD_PRELOAD "$NODE" "$ROOT/tools/apply-rewrites.mjs" "$ROOT" --check-only
-if grep -qs '"fixedToken": false' "$ROOT/rewrites-state.json"; then
-  check "web token provider" test -f "$ROOT/work/node_modules/@deepseek-ai/dsh-host-authentication-token/package.json"
-else
-  check "web token file" test -s "$ROOT/etc/web-token"
-fi
+check "web token file" test -s "$ROOT/etc/web-token"
 
 if [ -x "$NODE" ] && [ -f "$DSH/lib/bin.js" ]; then
   check "dsh --version (direct)" env -u LD_PRELOAD "$NODE" "$DSH/lib/bin.js" --version

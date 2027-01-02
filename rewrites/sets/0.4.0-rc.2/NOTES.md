@@ -9,12 +9,14 @@ not revert those changes.
 - Tested with the official Linux arm64 Node 24.24.0 build on Termux glibc 2.44.
 - `dsh-attachment-local` still opens `/data/data` while syncing ancestors of
   the attachment store. Reuse only `att-durability` from the 0.2.2-rc.2 set.
-- The standalone `dsh-host-authentication-token` provider generates a fresh
-  URL each launch. Use the latest URL from `start_dsh.sh status` for the
-  managed service or the current process's printed URL for a manual launch.
-  An old `etc/web-token` is kept for rollback but is not used by this set.
+- The fixed-token rewrite now targets `dsh-host-authentication-token`.
+  Existing `etc/web-token` files keep the same token after upgrade. Use
+  `start_dsh.sh status` for the managed service, even after log rotation.
 
 To exercise storage after installation without accessing live sessions:
+this calls `commitPreparedImageFile` with a fresh attachment home. Staging
+calls `ensureDurableHome` before publication and deduplication, so it also
+exercises the ancestor walk on Termux.
 
 ```sh
 root="${DSH_ROOT:-$HOME/.local/opt/dsh}"
